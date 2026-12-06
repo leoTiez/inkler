@@ -10,12 +10,34 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import torch.autograd
 from tqdm import tqdm
+from scour import scour
 
 from inkler.inkler import Inkler
 from inkler.book_entry import BookDataset
 from inkler.stroke_topology import get_stroke_topology
 
 import matplotlib.pyplot as plt
+import matplotlib as mpl
+
+# uses the same hash seed each time, rather than generating IDs based on a random or varying seed.
+mpl.rcParams["svg.hashsalt"] = "fixed"
+
+# Simplify plotted paths where possible.
+mpl.rcParams["path.simplify"] = True
+# 1 max simplification
+mpl.rcParams["path.simplify_threshold"] = 1.
+
+scour_options = scour.sanitizeOptions({
+    "digits": 3,                 # SVG coordinate precision
+    "cdigits": 3,                # Cubic Bézier coordinate precision
+    "remove_metadata": True,     # Remove unnecessary metadata
+    "remove_descriptive_elements": True,
+    "strip_comments": True,      # Remove XML comments
+    "shorten_ids": True,         # Shorten SVG element IDs
+    "indent_type": "none",       # Remove indentation
+    "newlines": False,           # Remove line breaks
+})
+
 
 logger = logging.getLogger(__name__)
 DATASETS = ["train_data", "val_data", "test_data"]
@@ -71,7 +93,30 @@ def _save_svg_worker(coords_np, out_path):
     ax = fig.add_axes([0, 0, 1, 1])
     ax.axis("off")
     ax.plot(*coords_np, color="black")
-    fig.savefig(out_path, format="svg", transparent=True)
+
+    # Generate SVG in memory instead of saving to disk.
+    from io import StringIO
+
+    svg_buffer = StringIO()
+    fig.savefig(
+        svg_buffer,
+        format="svg",
+        transparent=True,
+        metadata={"Date": None}
+    )
+
+    # Apply Scour optimization directly to the SVG string.
+    optimized_svg = scour.scourString(
+        svg_buffer.getvalue(),
+        scour_options
+    )
+
+    # Write the optimized SVG.
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write(optimized_svg)
+
+    # fig.savefig(out_path, format="svg", transparent=True, metadata={"Date": None})
+    fig.clear()
 
 
 def main(args):

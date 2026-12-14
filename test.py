@@ -88,14 +88,14 @@ def main(args):
                 postits=batch.get("postits", None),
             )
             loss = (
-                    loss_dict["recon_loss"] * model.recon_w
-                    + loss_dict["decoder_loss"] * model.decode_w
-                    + loss_dict["topology_loss"] * model.topology_w
+                    loss_dict["recon_loss"]
+                    + loss_dict["decoder_loss"]
+                    + loss_dict["topology_loss"]
             )
             loss_l.append((batch["authors"][0], batch["titles"][0], loss.item()))
 
-    logger.info(f"Saving loss test results {out_dir}/test.csv")
-    pd.DataFrame(loss_l).to_csv(f"{out_dir}/test_loss.csv", header=False, index=False)
+    logger.info(f"Saving loss test results {out_dir}/{Path(model_path).name}_test.csv")
+    pd.DataFrame(loss_l).to_csv(f"{out_dir}/{Path(model_path).name}_test.csv", header=False, index=False)
 
 if __name__ == "__main__":
     main(parse_args(sys.argv[1:]))
